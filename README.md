@@ -1,132 +1,136 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# TMF Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend construido con NestJS y TypeScript. El proyecto incluye un contenedor PostgreSQL para desarrollo local.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requisitos
 
-## Description
+- Node.js y npm
+- Docker con Docker Compose
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Puesta en marcha paso a paso
 
-## Project setup
+Ejecuta estos comandos desde la carpeta del proyecto.
+
+### 1. Instalar dependencias
 
 ```bash
-$ npm install
+npm install
 ```
 
-## Compile and run the project
+Prisma CLI y Prisma Client están declarados en la versión `7.10.1`.
+
+### 2. Configurar la conexión a la base de datos
+
+Crear `.env` a partir de la plantilla:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+cp -n .env.example .env
 ```
 
-## Run tests
+La variable `DATABASE_URL` debe apuntar a la base `user_tmf` del contenedor local. No compartas ni subas el archivo `.env`.
+
+### 3. Iniciar PostgreSQL
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+docker compose up -d
 ```
 
-## Deployment
+Esto crea el contenedor `tmf-postgres`, expone PostgreSQL en el puerto `5432` y guarda los datos en el volumen `tmf_data`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 4. Comprobar que PostgreSQL está listo
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+docker exec -it tmf-postgres pg_isready -U user_tmf
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+El comando debe indicar que el servidor acepta conexiones. En `docker-compose.yml`, el usuario configurado es `user_tmf`
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+Para comprobar el estado del contenedor:
 
 ```bash
-$ npx @nestjs/observe link
+docker compose ps
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+### 5. Validar el esquema y generar Prisma Client
 
-Or do it by hand:
+La configuración de Prisma está en `prisma7.config.ts`, por eso se indica en los comandos con `--config`:
 
 ```bash
-$ npm install @nestjs/observe
+npx prisma validate --config prisma7.config.ts
+npx prisma generate --config prisma7.config.ts
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+El esquema está en `prisma/schema.prisma` y genera Prisma Client en `generated/prisma`. Por ahora el esquema no contiene modelos.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+Cuando agregues el primer modelo, crea y aplica una migración de desarrollo con:
 
-## Resources
+```bash
+npx prisma migrate dev --config prisma7.config.ts --name init
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+### 6. Iniciar el backend
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+En una terminal, desde la carpeta del proyecto:
 
-## Support
+```bash
+npm run start:dev
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+La aplicación queda escuchando en el puerto `3000` por defecto. Se puede cambiar definiendo la variable de entorno `PORT`.
 
-## Stay in touch
+### 7. Probar el endpoint inicial
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+En otra terminal:
 
-## License
+```bash
+curl http://localhost:3000
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+La respuesta esperada es:
+
+```text
+Hello World!
+```
+
+## Base de datos local
+
+La configuración de desarrollo de Docker Compose es:
+
+| Parámetro | Valor |
+| --- | --- |
+| Host | `localhost` |
+| Puerto | `5432` |
+| Base de datos inicial | `user_tmf` |
+| Usuario | `user_tmf` |
+| Contraseña | `pass_tmf` |
+| Contenedor | `tmf-postgres` |
+
+Estas credenciales son únicamente para desarrollo local; no las uses en producción. Prisma tiene configurada la conexión y el esquema, pero el backend NestJS todavía no utiliza Prisma Client en sus servicios.
+
+## Comandos útiles
+
+```bash
+# Detener los servicios sin borrar los datos
+docker compose down
+
+# Volver a iniciar PostgreSQL
+docker compose up -d
+
+# Compilar la aplicación
+npm run build
+
+# Ejecutar pruebas unitarias
+npm test
+
+# Ejecutar pruebas e2e
+npm run test:e2e
+
+# Ejecutar el linter
+npm run lint
+```
+
+El volumen `tmf_data` conserva la base de datos al detener los servicios. Para eliminar también ese volumen y sus datos locales:
+
+```bash
+docker compose down -v
+```

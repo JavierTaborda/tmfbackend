@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: tmf-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: user_tmf
+      POSTGRES_PASSWORD: pass_tmf
+    ports:
+      - "5432:5432"
+    volumes:
+      - tmf_data:/var/lib/postgresql/data
+
+volumes:
+  tmf_data:
