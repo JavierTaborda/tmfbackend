@@ -145,6 +145,26 @@ El script imprime un JWT por comando. Copia el token y envíalo en el encabezado
 
 Estos tokens y la clave deben mantenerse privados; usa una clave segura y distinta en producción.
 
+## Crear módulos con NestJS
+
+Después de instalar las dependencias, usa Nest CLI desde la raíz del proyecto. Por ejemplo, para crear un módulo de inventario:
+
+```bash
+npx nest generate module inventario
+npx nest generate controller inventario
+npx nest generate service inventario
+```
+
+O completo
+
+```bash
+npx nest generate resource inventario
+```
+
+También puedes usar las formas abreviadas `nest g mo`, `nest g co`, `nest g s`, `nest g res` con `npx`. Los comandos crean los archivos dentro de `src/inventario/`: el módulo agrupa sus componentes, el controlador recibe las solicitudes y el servicio contiene la lógica.
+
+Nest CLI registra el módulo en el módulo padre y agrega el controlador y el servicio al módulo correspondiente. Revisa los archivos generados antes de implementar las rutas y las reglas de negocio. Por defecto también se generan archivos de pruebas para el controlador y el servicio.
+
 ## Base de datos local
 
 La configuración de desarrollo de Docker Compose es:
