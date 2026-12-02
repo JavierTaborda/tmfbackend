@@ -57,26 +57,49 @@ docker compose ps
 
 ### 5. Validar el esquema, crear la migración y generar Prisma Client
 
-La configuración de Prisma está en `prisma7.config.ts`, por eso se indica en los comandos con `--config`:
+La configuración de Prisma está en `prisma.config.ts`, por eso se indica en los comandos con `--config`:
 
 ```bash
-npx prisma validate --config prisma7.config.ts
-npx prisma migrate dev --config prisma7.config.ts --name init
-npx prisma generate --config prisma7.config.ts
+npx prisma validate --config prisma.config.ts
+npx prisma migrate dev --config prisma.config.ts --name init
+npx prisma generate --config prisma.config.ts
+npx prisma db seed --config prisma.config.ts
 ```
 
-El esquema está en `prisma/schema.prisma`; la migración inicial crea sus tablas y Prisma Client se genera en `generated/prisma`. `migrate dev` se usa en desarrollo para crear migraciones al cambiar el esquema. Guarda y sube al repositorio la carpeta `prisma/migrations`.
+El esquema está en `prisma/schema.prisma`; la migración inicial crea sus tablas y Prisma Client se genera en `generated/prisma`. El seed carga cinco productos con escalas de precio por volumen para los tres niveles de comprador y un lote de compra agrupada. En Prisma 7 se ejecuta explícitamente con `prisma db seed`; `migrate dev` crea migraciones durante el desarrollo. Guarda y sube al repositorio `prisma/migrations`.
+
+#### Cómo crear o modificar el seed
+
+El archivo de datos iniciales es `prisma/seed.ts`. Para agregar productos o cambiar precios, edita allí el arreglo `products`; define los tramos de cantidad y los precios en el mismo orden que los niveles de comprador. El script usa `upsert` por SKU y por tramo de precio para actualizar los registros existentes sin duplicarlos al volver a ejecutarlo.
+
+Prisma obtiene el comando que ejecuta el seed de `prisma.config.ts`. Verifica que la configuración incluya:
+
+```ts
+migrations: {
+  path: 'prisma/migrations',
+  seed: 'tsx prisma/seed.ts',
+},
+```
+
+Con PostgreSQL iniciado, las migraciones aplicadas, Prisma Client generado y `DATABASE_URL` configurada en `.env`, carga los datos ejecutando:
+
+```bash
+npx prisma db seed --config prisma.config.ts
+```
+
+Puedes volver a ejecutar el comando cuando cambies los datos del seed; los productos y tramos existentes se actualizan en lugar de duplicarse.
 
 #### Al ejecutar el proyecto en otra PC
 
 Después de instalar dependencias, configurar `.env` y levantar PostgreSQL, aplica las migraciones existentes y genera el cliente:
 
 ```bash
-npx prisma migrate deploy --config prisma7.config.ts
-npx prisma generate --config prisma7.config.ts
+npx prisma migrate deploy --config prisma.config.ts
+npx prisma generate --config prisma.config.ts
+npx prisma db seed --config prisma.config.ts
 ```
 
-En esa PC no vuelvas a crear la migración inicial con `migrate dev --name init`; `migrate deploy` aplica las migraciones guardadas en `prisma/migrations`.
+En esa PC no vuelvas a crear la migración inicial con `migrate dev --name init`; `migrate deploy` aplica las migraciones guardadas en `prisma/migrations`. Ejecuta el seed si quieres cargar los datos de ejemplo.
 
 ### 6. Iniciar el backend
 
@@ -101,6 +124,26 @@ La respuesta esperada es:
 ```text
 Hello World!
 ```
+
+## Generar tokens de prueba
+
+Configura `JWT_SECRET` en `.env` con el mismo valor que utiliza el backend. Desde la raíz del proyecto, ejecuta el generador indicando el nivel y el identificador del comprador:
+
+```bash
+npx tsx scripts/generate-token.ts NIVEL_2_MINORISTA buyer-001
+```
+
+Para generar un token de ejemplo para cada nivel disponible:
+
+```bash
+npx tsx scripts/generate-token.ts NIVEL_2_MINORISTA buyer-001
+npx tsx scripts/generate-token.ts NIVEL_1_MAYORISTA buyer-002
+npx tsx scripts/generate-token.ts NIVEL_0_FABRICANTE buyer-003
+```
+
+El script imprime un JWT por comando. Copia el token y envíalo en el encabezado `Authorization: Bearer <token>` al llamar un endpoint protegido. Si omites los argumentos, usa `NIVEL_2_MINORISTA` y `buyer-001` por defecto. El rol `GUEST` no necesita token.
+
+Estos tokens y la clave deben mantenerse privados; usa una clave segura y distinta en producción.
 
 ## Base de datos local
 

@@ -42,14 +42,14 @@ enum ReservationStatus {
 // PRODUCTOS
 //Se crearon indices para busqueda
 model Product {
-  id             Int      @id @default(autoincrement())
-  sku            String   @unique
+  id             Int     @id @default(autoincrement())
+  sku            String  @unique
   name           String
   brand          String
   technicalSpecs Json
   moq            Int
   stockQuantity  Int
-  isActive       Boolean  @default(true)
+  isActive       Boolean @default(true)
 
   priceTiers PriceTier[]
   groupLots  GroupBuyLot[]
@@ -65,15 +65,16 @@ model Product {
 // PRECIOS POR NIVEL Y VOLUMEN
 //relacion de precios por producto 1 a muchos en buyer level y cantidad
 model PriceTier {
-  id           Int        @id @default(autoincrement())
-  productId    Int
-  buyerLevel   BuyerLevel
-  minQuantity  Int
-  maxQuantity  Int?
-  unitPrice    Decimal    @db.Decimal(10, 2)
+  id          Int        @id @default(autoincrement())
+  productId   Int
+  buyerLevel  BuyerLevel
+  minQuantity Int
+  maxQuantity Int?
+  unitPrice   Decimal    @db.Decimal(10, 2)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  @@unique([productId, buyerLevel, minQuantity])
   @@index([productId, buyerLevel, minQuantity])
 }
 
@@ -84,7 +85,6 @@ model GroupBuyLot {
   totalQuantity     Int
   availableQuantity Int
   status            LotStatus @default(ACTIVE)
-
   product      Product       @relation(fields: [productId], references: [id])
   reservations Reservation[]
 
@@ -104,13 +104,12 @@ model Reservation {
   idempotencyKey String
   status         ReservationStatus @default(CONFIRMED)
 
-  lot GroupBuyLot @relation( fields: [lotId], references: [id] )
+  lot GroupBuyLot @relation(fields: [lotId], references: [id])
 
   createdAt DateTime @default(now())
 
   // Indepotencia con prtisma evita duplicados. Evita repetir solicitud.
   @@unique([buyerId, idempotencyKey])
-
   @@index([lotId])
   @@index([buyerId])
 }
