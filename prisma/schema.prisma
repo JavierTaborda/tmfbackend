@@ -11,3 +11,106 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+//Aca se definen reglas de negocio basicas
+// Roles 
+enum UserRole {
+  GUEST
+  NIVEL_2_MINORISTA
+  NIVEL_1_MAYORISTA
+  NIVEL_0_FABRICANTE
+}
+
+// Roles que pueden tener precios asignados.
+// GUEST queda excluido
+enum BuyerLevel {
+  NIVEL_2_MINORISTA
+  NIVEL_1_MAYORISTA
+  NIVEL_0_FABRICANTE
+}
+
+enum LotStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+// PRODUCTOS
+//Se crearon indices para busqueda
+model Product {
+  id             Int      @id @default(autoincrement())
+  sku            String   @unique
+  name           String
+  brand          String
+  technicalSpecs Json
+  moq            Int
+  stockQuantity  Int
+  isActive       Boolean  @default(true)
+
+  priceTiers PriceTier[]
+  groupLots  GroupBuyLot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([brand])
+  @@index([isActive])
+}
+
+// PRECIOS POR NIVEL Y VOLUMEN
+//relacion de precios por producto 1 a muchos en buyer level y cantidad
+model PriceTier {
+  id           Int        @id @default(autoincrement())
+  productId    Int
+  buyerLevel   BuyerLevel
+  minQuantity  Int
+  maxQuantity  Int?
+  unitPrice    Decimal    @db.Decimal(10, 2)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, buyerLevel, minQuantity])
+}
+
+// LOTES DE COMPRA AGRUPADA
+model GroupBuyLot {
+  id                Int       @id @default(autoincrement())
+  productId         Int
+  totalQuantity     Int
+  availableQuantity Int
+  status            LotStatus @default(ACTIVE)
+
+  product      Product       @relation(fields: [productId], references: [id])
+  reservations Reservation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId, status])
+}
+
+// RESERVAS
+// Una reserva por comprador y clave idempotente
+model Reservation {
+  id             Int               @id @default(autoincrement())
+  lotId          Int
+  buyerId        String
+  quantity       Int
+  idempotencyKey String
+  status         ReservationStatus @default(CONFIRMED)
+
+  lot GroupBuyLot @relation( fields: [lotId], references: [id] )
+
+  createdAt DateTime @default(now())
+
+  // Indepotencia con prtisma evita duplicados. Evita repetir solicitud.
+  @@unique([buyerId, idempotencyKey])
+
+  @@index([lotId])
+  @@index([buyerId])
+}

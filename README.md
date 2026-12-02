@@ -27,7 +27,7 @@ Crear `.env` a partir de la plantilla:
 cp -n .env.example .env
 ```
 
-La variable `DATABASE_URL` debe apuntar a la base `user_tmf` del contenedor local. No compartas ni subas el archivo `.env`.
+`DATABASE_URL` debe usar el mismo usuario, contraseña, puerto y nombre de base configurados para PostgreSQL. La plantilla usa `tmf_database` en el puerto `5433`. No compartas ni subas el archivo `.env`.
 
 ### 3. Iniciar PostgreSQL
 
@@ -35,15 +35,19 @@ La variable `DATABASE_URL` debe apuntar a la base `user_tmf` del contenedor loca
 docker compose up -d
 ```
 
-Esto crea el contenedor `tmf-postgres`, expone PostgreSQL en el puerto `5432` y guarda los datos en el volumen `tmf_data`.
+Esto inicia `tmf-postgres`. El puerto `5433` del equipo se conecta al `5432` del contenedor para evitar conflictos con una instalación local de PostgreSQL. Los datos se guardan en el volumen `tmf_data`.
 
 ### 4. Comprobar que PostgreSQL está listo
 
 ```bash
-docker exec -it tmf-postgres pg_isready -U user_tmf
+docker exec -it tmf-postgres pg_isready -U user_tmf -d tmf_database
 ```
 
-El comando debe indicar que el servidor acepta conexiones. En `docker-compose.yml`, el usuario configurado es `user_tmf`
+El comando debe indicar que el servidor acepta conexiones. Si `tmf_data` ya existía antes de configurar `POSTGRES_DB`, Docker no crea la nueva base automáticamente; créala una sola vez dentro de PostgreSQL si todavía no existe.
+
+```bash
+docker exec -it tmf-postgres psql -U user_tmf -d user_tmf -c "CREATE DATABASE tmf_database;"
+```
 
 Para comprobar el estado del contenedor:
 
@@ -51,22 +55,28 @@ Para comprobar el estado del contenedor:
 docker compose ps
 ```
 
-### 5. Validar el esquema y generar Prisma Client
+### 5. Validar el esquema, crear la migración y generar Prisma Client
 
 La configuración de Prisma está en `prisma7.config.ts`, por eso se indica en los comandos con `--config`:
 
 ```bash
 npx prisma validate --config prisma7.config.ts
+npx prisma migrate dev --config prisma7.config.ts --name init
 npx prisma generate --config prisma7.config.ts
 ```
 
-El esquema está en `prisma/schema.prisma` y genera Prisma Client en `generated/prisma`. Por ahora el esquema no contiene modelos.
+El esquema está en `prisma/schema.prisma`; la migración inicial crea sus tablas y Prisma Client se genera en `generated/prisma`. `migrate dev` se usa en desarrollo para crear migraciones al cambiar el esquema. Guarda y sube al repositorio la carpeta `prisma/migrations`.
 
-Cuando agregues el primer modelo, crea y aplica una migración de desarrollo con:
+#### Al ejecutar el proyecto en otra PC
+
+Después de instalar dependencias, configurar `.env` y levantar PostgreSQL, aplica las migraciones existentes y genera el cliente:
 
 ```bash
-npx prisma migrate dev --config prisma7.config.ts --name init
+npx prisma migrate deploy --config prisma7.config.ts
+npx prisma generate --config prisma7.config.ts
 ```
+
+En esa PC no vuelvas a crear la migración inicial con `migrate dev --name init`; `migrate deploy` aplica las migraciones guardadas en `prisma/migrations`.
 
 ### 6. Iniciar el backend
 
@@ -99,13 +109,14 @@ La configuración de desarrollo de Docker Compose es:
 | Parámetro | Valor |
 | --- | --- |
 | Host | `localhost` |
-| Puerto | `5432` |
-| Base de datos inicial | `user_tmf` |
+| Puerto del equipo | `5433` |
+| Puerto del contenedor | `5432` |
+| Base de datos | `tmf_database` |
 | Usuario | `user_tmf` |
 | Contraseña | `pass_tmf` |
 | Contenedor | `tmf-postgres` |
 
-Estas credenciales son únicamente para desarrollo local; no las uses en producción. Prisma tiene configurada la conexión y el esquema, pero el backend NestJS todavía no utiliza Prisma Client en sus servicios.
+Estas credenciales son únicamente para desarrollo local; no las uses en producción. Prisma tiene configurados el esquema y la conexión, pero el backend NestJS todavía no utiliza Prisma Client en sus servicios.
 
 ## Comandos útiles
 

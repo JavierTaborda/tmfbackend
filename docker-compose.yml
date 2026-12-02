@@ -6,8 +6,9 @@ services:
     environment:
       POSTGRES_USER: user_tmf
       POSTGRES_PASSWORD: pass_tmf
+      POSTGRES_DB: tmf_database
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - tmf_data:/var/lib/postgresql/data
 
