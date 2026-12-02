@@ -2,6 +2,17 @@
 
 Backend construido con NestJS y TypeScript. El proyecto incluye un contenedor PostgreSQL para desarrollo local.
 
+## Estructura y estado actual
+
+- `src/auth/`: módulo y guards para autenticación JWT.
+- `src/database/`: `DatabaseService` crea Prisma Client con el adaptador PostgreSQL y conecta la base al iniciar el módulo.
+- `src/catalog/`: listado de productos con filtros y precios limitados al nivel del comprador.
+- `src/quotes/` y `src/group-buying/`: módulos con controladores y servicios creados; sus endpoints y reglas de negocio aún están pendientes.
+- `prisma/`: esquema, migraciones y seed de datos de ejemplo.
+- `src/generated/prisma/`: Prisma Client generado; se crea con `prisma generate` y no se versiona.
+
+El backend usa el prefijo `/api`. Están disponibles `GET /api` y `GET /api/catalog/products`; los endpoints de cotizaciones y reservas todavía no están implementados.
+
 ## Requisitos
 
 - Node.js y npm
@@ -55,18 +66,17 @@ Para comprobar el estado del contenedor:
 docker compose ps
 ```
 
-### 5. Validar el esquema, crear la migración y generar Prisma Client
+### 5. Preparar la base de datos y generar Prisma Client
 
 La configuración de Prisma está en `prisma.config.ts`, por eso se indica en los comandos con `--config`:
 
 ```bash
 npx prisma validate --config prisma.config.ts
-npx prisma migrate dev --config prisma.config.ts --name init
+npx prisma migrate deploy --config prisma.config.ts
 npx prisma generate --config prisma.config.ts
-npx prisma db seed --config prisma.config.ts
 ```
 
-El esquema está en `prisma/schema.prisma`; la migración inicial crea sus tablas y Prisma Client se genera en `generated/prisma`. El seed carga cinco productos con escalas de precio por volumen para los tres niveles de comprador y un lote de compra agrupada. En Prisma 7 se ejecuta explícitamente con `prisma db seed`; `migrate dev` crea migraciones durante el desarrollo. Guarda y sube al repositorio `prisma/migrations`.
+El esquema está en `prisma/schema.prisma`; `migrate deploy` aplica las migraciones existentes y Prisma Client se genera en `src/generated/prisma`. Para crear una nueva migración después de modificar el esquema, usa `npx prisma migrate dev --config prisma.config.ts --name nombre_del_cambio` y guarda la migración en el repositorio.
 
 #### Cómo crear o modificar el seed
 
@@ -81,25 +91,15 @@ migrations: {
 },
 ```
 
-Con PostgreSQL iniciado, las migraciones aplicadas, Prisma Client generado y `DATABASE_URL` configurada en `.env`, carga los datos ejecutando:
+El seed define cinco productos con escalas de precio para tres niveles de comprador y un lote de compra agrupada. **Actualmente necesita actualizar su importación**: `prisma/seed.ts` apunta a `../generated/prisma/client.js`, pero el cliente se genera en `../src/generated/prisma/client.js`. Hasta corregirla, puede fallar en una instalación limpia o usar un cliente antiguo.
+
+Una vez corregida esa importación, con PostgreSQL iniciado, las migraciones aplicadas, Prisma Client generado y `DATABASE_URL` configurada en `.env`, carga los datos ejecutando:
 
 ```bash
 npx prisma db seed --config prisma.config.ts
 ```
 
 Puedes volver a ejecutar el comando cuando cambies los datos del seed; los productos y tramos existentes se actualizan en lugar de duplicarse.
-
-#### Al ejecutar el proyecto en otra PC
-
-Después de instalar dependencias, configurar `.env` y levantar PostgreSQL, aplica las migraciones existentes y genera el cliente:
-
-```bash
-npx prisma migrate deploy --config prisma.config.ts
-npx prisma generate --config prisma.config.ts
-npx prisma db seed --config prisma.config.ts
-```
-
-En esa PC no vuelvas a crear la migración inicial con `migrate dev --name init`; `migrate deploy` aplica las migraciones guardadas en `prisma/migrations`. Ejecuta el seed si quieres cargar los datos de ejemplo.
 
 ### 6. Iniciar el backend
 
@@ -116,7 +116,7 @@ La aplicación queda escuchando en el puerto `3000` por defecto. Se puede cambia
 En otra terminal:
 
 ```bash
-curl http://localhost:3000
+curl http://localhost:3000/api
 ```
 
 La respuesta esperada es:
@@ -124,6 +124,40 @@ La respuesta esperada es:
 ```text
 Hello World!
 ```
+
+## Documentación interactiva
+
+En desarrollo, inicia el backend y abre [Swagger UI](http://localhost:3000/api/docs). Allí puedes consultar los parámetros y probar los endpoints; el documento OpenAPI está en `http://localhost:3000/api/docs-json`.
+
+El catálogo funciona sin autenticación para invitados. Para probarlo como comprador, genera un token como se indica más abajo y pégalo en **Authorize** en Swagger, sin el prefijo `Bearer`. Swagger y el documento OpenAPI no se exponen cuando `NODE_ENV=production`.
+
+## Consultar el catálogo
+
+`GET /api/catalog/products` acepta `search` (nombre, SKU o marca), `minPrice`, `maxPrice`, `page` y `limit`. La paginación comienza en 1 y el límite predeterminado es 20 (máximo 100).
+
+```bash
+# Invitado: solo nombre, SKU, marca y especificaciones
+curl 'http://localhost:3000/api/catalog/products?search=cemento'
+
+# Comprador: precios del nivel indicado en su JWT
+curl 'http://localhost:3000/api/catalog/products?minPrice=7&maxPrice=9' \
+  -H 'Authorization: Bearer <token>'
+```
+
+Los invitados no pueden filtrar por precio. Para compradores, el rango selecciona productos con al menos un tramo de su nivel dentro del rango; la respuesta incluye todos los tramos de ese nivel. Los precios se devuelven como cadenas decimales.
+
+### Cómo se consulta con Prisma Client
+
+El método `listProducts` de `src/catalog/catalog.service.ts` usa `product.findMany()`, sin SQL manual:
+
+1. Rechaza filtros de precio para invitados antes de consultar la base.
+2. Construye un `where` tipado con `Prisma.ProductWhereInput`: solo productos activos. Si hay búsqueda, agrega un `OR` entre nombre, SKU y marca usando `contains` y `mode: 'insensitive'`. Escapa `%`, `_` y `\` para buscarlos literalmente.
+3. Usa `select` para pedir únicamente los campos públicos cuando el rol es `GUEST`.
+4. Para compradores con rango de precio, agrega `priceTiers.some`: debe existir un tramo del mismo nivel con `unitPrice.gte` (mínimo) y/o `unitPrice.lte` (máximo), ambos inclusivos.
+5. Selecciona los tramos del nivel del comprador, ordenados por `minQuantity`. Este filtro de la relación es independiente de `some`: se devuelven todos los tramos de ese nivel, no solo los que cumplen el rango.
+6. Ordena productos por `id` y pagina con `take: limit` y `skip: (page - 1) * limit`. Convierte cada `Decimal` de precio con `toFixed(2)` para conservar respuestas como `"8.50"`.
+
+Prisma genera y ejecuta el SQL a partir de estos objetos. No se modifica el esquema ni se necesita una migración.
 
 ## Generar tokens de prueba
 
@@ -179,7 +213,7 @@ La configuración de desarrollo de Docker Compose es:
 | Contraseña | `pass_tmf` |
 | Contenedor | `tmf-postgres` |
 
-Estas credenciales son únicamente para desarrollo local; no las uses en producción. Prisma tiene configurados el esquema y la conexión, pero el backend NestJS todavía no utiliza Prisma Client en sus servicios.
+Estas credenciales son únicamente para desarrollo local; no las uses en producción. `DatabaseService` utiliza Prisma Client para conectar el backend a PostgreSQL.
 
 ## Comandos útiles
 
