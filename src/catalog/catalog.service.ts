@@ -52,7 +52,7 @@ export class CatalogService {
     if (hasPriceFilter) {
       where.priceTiers = {
         // Incluye el producto si AL MENOS UN tramo cumple nivel y rango a la vez.
-        // Filtra productos; no recorta los tramos que devolvemos en select.
+        // Filtra productos; no recorta los tramos quve devolvemos en  select.
         some: {
           buyerLevel: role,
           unitPrice: {

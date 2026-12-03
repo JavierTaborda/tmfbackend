@@ -4,7 +4,7 @@ Elegí Prisma ORM para definir el esquema y las relaciones con tipos, generar el
 Implemente npm install @nestjs/jwt, para manejar los niveles mediante un toke JWT, que sera firmado para garantizar la integridad del mismo y nunca mostrar datos sensibles si este es modificado ya que sera rechazado o tomado como GUEST.
 
 La logica se hace con dos Guard de Nest, para rechazar o filtrar la data desde la solicitud en el controller, uno para autenticar y dar acceso a los usuarios `jwt-auth-guard`
-y el segundo es un optional solo para mostrar el catalogo
+y el segundo es un optional solo para mostrar el catalogo. Siempre desde el type de auth se podra validar los roles yy agregar mas aca.
 
 ## Modelo de datos y privacidad
 

@@ -7,18 +7,12 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
-import {
+import { isBuyerRole } from './auth.types.js';
+import type {
   AuthUser,
-  BuyerRole,
   JwtPayload,
   RequestWithUser,
 } from './auth.types.js';
-
-const BUYER_ROLES: BuyerRole[] = [
-  'NIVEL_2_MINORISTA',
-  'NIVEL_1_MAYORISTA',
-  'NIVEL_0_FABRICANTE',
-];
 
 @Injectable()
 export class OptionalJwtAuthGuard implements CanActivate {
@@ -58,7 +52,7 @@ export class OptionalJwtAuthGuard implements CanActivate {
       if (
         typeof payload.sub !== 'string' ||
         payload.sub.length === 0 ||
-        !BUYER_ROLES.includes(payload.role)
+        !isBuyerRole(payload.role)
       ) {
         throw new UnauthorizedException('Datos de usuario inválidos');
       }

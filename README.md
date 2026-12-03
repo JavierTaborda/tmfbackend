@@ -161,7 +161,11 @@ Prisma genera y ejecuta el SQL a partir de estos objetos. No se modifica el esqu
 
 ## Generar tokens de prueba
 
+Los guards y el servicio de cotizaciones comparten `isBuyerRole()` de `src/auth/auth.types.ts`. La lista `BUYER_ROLES` define los niveles admitidos y el tipo `BuyerRole` se deriva de ella.
+
 Configura `JWT_SECRET` en `.env` con el mismo valor que utiliza el backend. Desde la raíz del proyecto, ejecuta el generador indicando el nivel y el identificador del comprador:
+
+El punto de entrada `src/main.ts` carga `dotenv/config` antes de importar `AppModule`: los módulos leen las variables de entorno al evaluarse. Si cambias `JWT_SECRET`, reinicia el backend y genera un token nuevo.
 
 ```bash
 npx tsx scripts/generate-token.ts NIVEL_2_MINORISTA buyer-001

@@ -7,7 +7,7 @@ import { OptionalJwtAuthGuard } from "./optional-jwt-auth.guard.js";
     imports: [
         JwtModule.register({
             secret: process.env.JWT_SECRET!,
-            signOptions: { expiresIn: '15m' }
+            signOptions: { expiresIn: '30m' }
         })
     ], 
     providers: [JwtAuthGuard,OptionalJwtAuthGuard],
