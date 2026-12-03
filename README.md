@@ -32,13 +32,13 @@ Prisma CLI y Prisma Client están declarados en la versión `7.10.1`.
 
 ### 2. Configurar la conexión a la base de datos
 
-Crear `.env` a partir de la plantilla:
+Crear `.env` a partir de `.env.example`
 
-```bash
-cp -n .env.example .env
-```
+`DATABASE_URL` debe usar el mismo usuario, contraseña, puerto y nombre de base configurados para PostgreSQL. La plantilla usa `tmf_database` en el puerto `5433`. 
 
-`DATABASE_URL` debe usar el mismo usuario, contraseña, puerto y nombre de base configurados para PostgreSQL. La plantilla usa `tmf_database` en el puerto `5433`. No compartas ni subas el archivo `.env`.
+`JWT_SECRET` debe ser una clave para firmar el token
+
+No compartas ni subas el archivo `.env`.
 
 ### 3. Iniciar PostgreSQL
 
