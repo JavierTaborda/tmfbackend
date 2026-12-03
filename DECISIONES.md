@@ -6,6 +6,12 @@ Implemente npm install @nestjs/jwt, para manejar los niveles mediante un toke JW
 La logica se hace con dos Guard de Nest, para rechazar o filtrar la data desde la solicitud en el controller, uno para autenticar y dar acceso a los usuarios `jwt-auth-guard`
 y el segundo es un optional solo para mostrar el catalogo. Siempre desde el type de auth se podra validar los roles yy agregar mas aca.
 
+En el enpoint  le cotizador  /api/quotes/calculate recibe los productos y cantidades solicitadas. Primero se identifica al comprador mediante el JWT y  su nivel. Después se consulta los productos activos y únicamente los tramos de precio correspondientes a ese nivel. Valida el MOQ de cada producto, identifico el tramo según la cantidad solicitada, calculo los subtotales y finalmente devuelvo el desglose y el total de la proforma.
+
+## Manejo de excepciones
+
+Implemente un filtro global `AllExceptionsFilter` registrado con `APP_FILTER`, para manejar los errores de los endpoints en un solo lugar. Cuando se lanza una excepcion devuelve `statusCode`, `message`, `timestamp` y `path` con la ruta de la solicitud. Si es un error HTTP menor a 500 conserva su codigo y mensaje, incluyendo listas de errores de validacion. Para errores 500 o mayores devuelve un mensaje generico y guarda el detalle en los logs con `Logger` de Nest, para no mostrar informacion interna al cliente.
+
 ## Modelo de datos y privacidad
 
 
