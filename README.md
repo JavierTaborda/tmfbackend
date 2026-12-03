@@ -76,7 +76,7 @@ npx prisma migrate deploy --config prisma.config.ts
 npx prisma generate --config prisma.config.ts
 ```
 
-El esquema está en `prisma/schema.prisma`; `migrate deploy` aplica las migraciones existentes y Prisma Client se genera en `src/generated/prisma`. Para crear una nueva migración después de modificar el esquema, usa `npx prisma migrate dev --config prisma.config.ts --name nombre_del_cambio` y guarda la migración en el repositorio.
+El esquema está en `prisma/schema.prisma`. `migrate deploy` aplica únicamente las migraciones existentes que estén pendientes; no crea migraciones nuevas. Prisma Client se genera en `src/generated/prisma`.
 
 #### Cómo crear o modificar el seed
 
@@ -146,18 +146,7 @@ curl 'http://localhost:3000/api/catalog/products?minPrice=7&maxPrice=9' \
 
 Los invitados no pueden filtrar por precio. Para compradores, el rango selecciona productos con al menos un tramo de su nivel dentro del rango; la respuesta incluye todos los tramos de ese nivel. Los precios se devuelven como cadenas decimales.
 
-### Cómo se consulta con Prisma Client
 
-El método `listProducts` de `src/catalog/catalog.service.ts` usa `product.findMany()`, sin SQL manual:
-
-1. Rechaza filtros de precio para invitados antes de consultar la base.
-2. Construye un `where` tipado con `Prisma.ProductWhereInput`: solo productos activos. Si hay búsqueda, agrega un `OR` entre nombre, SKU y marca usando `contains` y `mode: 'insensitive'`. Escapa `%`, `_` y `\` para buscarlos literalmente.
-3. Usa `select` para pedir únicamente los campos públicos cuando el rol es `GUEST`.
-4. Para compradores con rango de precio, agrega `priceTiers.some`: debe existir un tramo del mismo nivel con `unitPrice.gte` (mínimo) y/o `unitPrice.lte` (máximo), ambos inclusivos.
-5. Selecciona los tramos del nivel del comprador, ordenados por `minQuantity`. Este filtro de la relación es independiente de `some`: se devuelven todos los tramos de ese nivel, no solo los que cumplen el rango.
-6. Ordena productos por `id` y pagina con `take: limit` y `skip: (page - 1) * limit`. Convierte cada `Decimal` de precio con `toFixed(2)` para conservar respuestas como `"8.50"`.
-
-Prisma genera y ejecuta el SQL a partir de estos objetos. No se modifica el esquema ni se necesita una migración.
 
 ## Generar tokens de prueba
 
