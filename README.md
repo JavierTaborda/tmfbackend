@@ -68,38 +68,16 @@ docker compose ps
 
 ### 5. Preparar la base de datos y generar Prisma Client
 
-La configuración de Prisma está en `prisma.config.ts`, por eso se indica en los comandos con `--config`:
+Con PostgreSQL iniciado y `DATABASE_URL` configurada en `.env`, ejecuta:
 
 ```bash
 npx prisma validate --config prisma.config.ts
 npx prisma migrate deploy --config prisma.config.ts
 npx prisma generate --config prisma.config.ts
-```
-
-El esquema está en `prisma/schema.prisma`. `migrate deploy` aplica únicamente las migraciones existentes que estén pendientes; no crea migraciones nuevas. Prisma Client se genera en `src/generated/prisma`.
-
-#### Cómo crear o modificar el seed
-
-El archivo de datos iniciales es `prisma/seed.ts`. Para agregar productos o cambiar precios, edita allí el arreglo `products`; define los tramos de cantidad y los precios en el mismo orden que los niveles de comprador. El script usa `upsert` por SKU y por tramo de precio para actualizar los registros existentes sin duplicarlos al volver a ejecutarlo.
-
-Prisma obtiene el comando que ejecuta el seed de `prisma.config.ts`. Verifica que la configuración incluya:
-
-```ts
-migrations: {
-  path: 'prisma/migrations',
-  seed: 'tsx prisma/seed.ts',
-},
-```
-
-El seed define cinco productos con escalas de precio para tres niveles de comprador y un lote de compra agrupada. **Actualmente necesita actualizar su importación**: `prisma/seed.ts` apunta a `../generated/prisma/client.js`, pero el cliente se genera en `../src/generated/prisma/client.js`. Hasta corregirla, puede fallar en una instalación limpia o usar un cliente antiguo.
-
-Una vez corregida esa importación, con PostgreSQL iniciado, las migraciones aplicadas, Prisma Client generado y `DATABASE_URL` configurada en `.env`, carga los datos ejecutando:
-
-```bash
 npx prisma db seed --config prisma.config.ts
 ```
 
-Puedes volver a ejecutar el comando cuando cambies los datos del seed; los productos y tramos existentes se actualizan en lugar de duplicarse.
+El proyecto ya incluye su migración inicial. `migrate deploy` solo aplica las migraciones existentes y no crea migraciones nuevas. No es necesario ejecutar `prisma migrate dev`.
 
 ### 6. Iniciar el backend
 
@@ -171,26 +149,6 @@ npx tsx scripts/generate-token.ts NIVEL_0_FABRICANTE buyer-003
 El script imprime un JWT por comando. Copia el token y envíalo en el encabezado `Authorization: Bearer <token>` al llamar un endpoint protegido. Si omites los argumentos, usa `NIVEL_2_MINORISTA` y `buyer-001` por defecto. El rol `GUEST` no necesita token.
 
 Estos tokens y la clave deben mantenerse privados; usa una clave segura y distinta en producción.
-
-## Crear módulos con NestJS
-
-Después de instalar las dependencias, usa Nest CLI desde la raíz del proyecto. Por ejemplo, para crear un módulo de inventario:
-
-```bash
-npx nest generate module inventario
-npx nest generate controller inventario
-npx nest generate service inventario
-```
-
-O completo
-
-```bash
-npx nest generate resource inventario
-```
-
-También puedes usar las formas abreviadas `nest g mo`, `nest g co`, `nest g s`, `nest g res` con `npx`. Los comandos crean los archivos dentro de `src/inventario/`: el módulo agrupa sus componentes, el controlador recibe las solicitudes y el servicio contiene la lógica.
-
-Nest CLI registra el módulo en el módulo padre y agrega el controlador y el servicio al módulo correspondiente. Revisa los archivos generados antes de implementar las rutas y las reglas de negocio. Por defecto también se generan archivos de pruebas para el controlador y el servicio.
 
 ## Base de datos local
 

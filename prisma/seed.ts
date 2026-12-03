@@ -1,13 +1,6 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import {
-  BuyerLevel,
-  LotStatus,
-  PrismaClient,
-} from '../generated/prisma/client.js';
-
-import 'dotenv/config';
-
+import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL!,
