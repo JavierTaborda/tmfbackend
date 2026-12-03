@@ -7,11 +7,11 @@ Backend construido con NestJS y TypeScript. El proyecto incluye un contenedor Po
 - `src/auth/`: módulo y guards para autenticación JWT.
 - `src/database/`: `DatabaseService` crea Prisma Client con el adaptador PostgreSQL y conecta la base al iniciar el módulo.
 - `src/catalog/`: listado de productos con filtros y precios limitados al nivel del comprador.
-- `src/quotes/` y `src/group-buying/`: módulos con controladores y servicios creados; sus endpoints y reglas de negocio aún están pendientes.
+- `src/quotes/` y `src/group-buying/`: cálculo de cotizaciones y reservas de lotes de compra agrupada.
 - `prisma/`: esquema, migraciones y seed de datos de ejemplo.
 - `src/generated/prisma/`: Prisma Client generado; se crea con `prisma generate` y no se versiona.
 
-El backend usa el prefijo `/api`. Están disponibles `GET /api` y `GET /api/catalog/products`; los endpoints de cotizaciones y reservas todavía no están implementados.
+El backend usa el prefijo `/api`. Incluye `GET /api`, `GET /api/catalog/products`, `POST /api/quotes/calculate` y `POST /api/group-buying/:lotId/reserve`.
 
 ## Requisitos
 
@@ -219,6 +219,37 @@ La configuración de desarrollo de Docker Compose es:
 
 Estas credenciales son únicamente para desarrollo local; no las uses en producción. `DatabaseService` utiliza Prisma Client para conectar el backend a PostgreSQL.
 
+## Pruebas automatizadas
+
+Ejecuta las pruebas unitarias, que usan dependencias simuladas:
+
+```bash
+npm test
+```
+
+Para comprobar el **muro de privacidad y reservas simultáneas con PostgreSQL real**, usa una base exclusiva para pruebas. No uses la base de desarrollo ni producción: las pruebas crean y eliminan sus propios registros.
+
+1. Inicia Docker Desktop y PostgreSQL:
+   ```bash
+   docker compose up -d postgres
+   ```
+2. Crea la base de pruebas una sola vez (omite este paso si ya existe):
+   ```bash
+   docker compose exec -T postgres createdb -U user_tmf tmf_test
+   ```
+3. En la misma terminal, configura la conexión de pruebas y aplica las migraciones a **esa base**:
+   ```bash
+   export TEST_DATABASE_URL='postgresql://user_tmf:pass_tmf@localhost:5433/tmf_test?schema=public'
+   DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy --config prisma.config.ts
+   ```
+   Esta URL usa las credenciales locales de `docker-compose.yml`. Si las cambiaste, ajusta la URL. No compartas credenciales reales.
+4. Ejecuta las pruebas:
+   ```bash
+   npm run test:integration
+   ```
+
+Las pruebas verifican que un invitado no vea precios ni pueda filtrarlos; que cada nivel solo vea sus propios precios y no pueda descubrir los de otro mediante filtros; y que dos reservas simultáneas no superen el cupo. La prueba de reservas comprueba también que la reserva fallida se revierta. Al finalizar se eliminan únicamente los registros creados por la prueba. Si falta `TEST_DATABASE_URL`, el comando falla en lugar de usar la base habitual.
+
 ## Comandos útiles
 
 ```bash
@@ -236,6 +267,9 @@ npm test
 
 # Ejecutar pruebas e2e
 npm run test:e2e
+
+# Ejecutar integración (requiere TEST_DATABASE_URL y migraciones)
+npm run test:integration
 
 # Ejecutar el linter
 npm run lint
